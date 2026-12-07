@@ -106,6 +106,9 @@ export function AideScreen({ onBack }: { onBack: () => void }) {
     <div className="flex flex-col h-full bg-[var(--bg-primary)] animate-fade-in">
       <BackHeader title="Centre d'aide" onBack={onBack} />
       <div className="flex-1 overflow-y-auto screen-scroll px-4 pt-5">
+        <div className="mb-5 flex justify-center rounded-2xl bg-[var(--bg-card)] py-2">
+          <img src="/mascotte/aide.png" alt="L’équipe Wekan est là pour vous aider" className="h-[142px] w-full max-w-[220px] object-contain" />
+        </div>
         <p className="text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase mb-3">Contact rapide</p>
         <div className="grid grid-cols-2 gap-3 mb-6">
           {[

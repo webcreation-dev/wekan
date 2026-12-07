@@ -42,11 +42,13 @@ export default function Page() {
   // Écran à ouvrir une fois connecté (l'inscription n'est demandée qu'au moment d'agir)
   const [afterAuth, setAfterAuth] = useState<AnyScreen>('home')
   const [authReturn, setAuthReturn] = useState<AnyScreen>('home')
+  const [notificationReturn, setNotificationReturn] = useState<AnyScreen>('home')
 
   const PROTECTED: AnyScreen[] = ['service-detail', 'profil']
 
   const navigate = (target: AnyScreen, serviceId?: string) => {
     if (serviceId) setSelectedService(serviceId)
+    if (target === 'notifications') setNotificationReturn(screen)
     if (target === 'login' && screen !== 'register') {
       // « Se connecter » : revenir ensuite sur l'écran courant
       setAfterAuth(screen)
@@ -135,7 +137,7 @@ export default function Page() {
           onPay={openPayment}
         />
       )}
-      {screen === 'notifications'     && <NotificationsScreen onNavigate={s => navigate(s as AnyScreen)} onViewServicePage={openServicePage} />}
+      {screen === 'notifications'     && <NotificationsScreen onNavigate={s => navigate(s as AnyScreen)} onViewServicePage={openServicePage} onBack={() => navigate(notificationReturn)} />}
       {screen === 'profil'            && <ProfilScreen onNavigate={s => navigate(s as AnyScreen)} onLogout={async () => { await useAuthStore.getState().signOut(); navigate('home') }} />}
       {screen === 'adresses'          && <AddressesScreen onBack={() => navigate('profil')} />}
       {screen === 'aide'              && <AideScreen onBack={() => navigate('profil')} />}

@@ -60,6 +60,7 @@ export default function AllServicesScreen({ onBack, onSelectService }: AllServic
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <img src="/mascotte/recherche-vide.png" alt="Un agent Wekan vous aide à trouver un service" className="h-[190px] w-full max-w-[250px] object-contain" />
             <p className="text-[14px] text-[var(--text-muted)]">Aucun service trouvé</p>
           </div>
         ) : (

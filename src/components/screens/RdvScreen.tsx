@@ -194,7 +194,9 @@ export default function RdvScreen({ onNavigate, onViewTracking, onViewInvoice, o
         <div className="space-y-3 px-4">
           {displayed.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <ClipboardList size={40} className="text-[var(--text-muted)]" />
+              {tab === 'past'
+                ? <img src="/mascotte/demande-terminee.png" alt="Demande terminée" className="h-[190px] w-full max-w-[250px] object-contain" />
+                : <ClipboardList size={40} className="text-[var(--text-muted)]" />}
               <p className="text-[14px] text-[var(--text-muted)]">
                 {tab === 'ongoing' ? 'Aucune demande en cours' : 'Aucune demande terminée'}
               </p>

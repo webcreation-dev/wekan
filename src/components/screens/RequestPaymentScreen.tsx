@@ -142,6 +142,7 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
         {step === 'FORM' && (
           <motion.div key="form" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col gap-5">
             <div className="text-center">
+              <img src="/mascotte/mobile-money.png" alt="Paiement par MTN, Moov ou Celtiis" className="mx-auto mb-3 h-[112px] w-full max-w-[190px] object-contain" />
               <p className="text-[15px] font-semibold text-[var(--text-primary)]">Motif : {request.serviceName} · #{request.ref}</p>
               <p className="text-[14px] font-medium text-[var(--text-secondary)]">Avance sur l’intervention</p>
             </div>

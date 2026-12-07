@@ -28,11 +28,11 @@ function PromoBanner({ onTap }: { onTap: () => void }) {
       className="relative block h-[150px] w-full overflow-hidden rounded-[22px] bg-[#e8f1ff] text-left transition-transform active:scale-[0.98]"
     >
       {/* Photo à droite, fondue vers la gauche */}
-      <img src="/elec1.jpeg" alt="" className="absolute inset-y-0 right-0 h-full w-[52%] object-cover object-top" />
+      <img src="/mascotte/agent-principal.png" alt="Agent Wekan à votre écoute" className="absolute -bottom-4 right-0 h-[168px] w-[144px] object-contain object-bottom" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#e8f1ff] from-45% via-[#e8f1ff]/70 via-60% to-transparent" />
       {/* Formes décoratives */}
       <div className="absolute -bottom-10 -left-8 h-24 w-32 rounded-full bg-[#2d7ff9]/25" />
-      <div className="absolute -right-6 -top-10 h-20 w-28 rounded-full bg-white/50" />
+      <div className="absolute right-2 top-3 h-16 w-16 rounded-full bg-white/50" />
 
       <div className="relative flex h-full flex-col justify-center px-4">
         <p className="max-w-[190px] text-[13px] font-bold leading-snug text-[#12326a]">
@@ -114,7 +114,7 @@ export default function ConversationsScreen({ onNavigate, onOpenChat }: Conversa
         <section className="flex-1 rounded-t-[32px] bg-[var(--bg-card)] pb-28 pt-3 shadow-[0_-4px_20px_rgba(15,23,42,0.04)]">
           {requests.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 px-8 py-16 text-center">
-              <MessageSquare size={40} className="text-[var(--text-muted)]" />
+              <img src="/mascotte/conversation.png" alt="La mascotte Wekan vous accueille dans la messagerie" className="h-[155px] w-full max-w-[210px] object-contain" />
               <p className="text-[14px] text-[var(--text-muted)]">Aucune conversation</p>
               <p className="text-[12px] text-[var(--text-muted)]">Chaque demande que vous faites ouvre une conversation. Elle apparaîtra ici.</p>
               {!isAuthenticated && (

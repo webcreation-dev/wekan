@@ -36,7 +36,7 @@ interface RequestsStore {
   reset: () => void
 }
 
-export const WEKAN_AGENT = { name: 'Service client Wekan', avatar: '/favicon.png' }
+export const WEKAN_AGENT = { name: 'Service client Wekan', avatar: '/mascotte/agent-principal.png' }
 
 /** Envoie le fichier audio d'un vocal et renvoie son identifiant serveur. */
 async function uploadVoice(note: VoiceNoteData) {

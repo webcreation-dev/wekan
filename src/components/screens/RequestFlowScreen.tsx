@@ -213,6 +213,10 @@ function LocationStep({ serviceName, serviceImage, onBack, onNext }: {
       <div className="screen-scroll flex-1 space-y-5 overflow-y-auto px-4 pb-6 pt-5">
         <ServiceChip name={serviceName} image={serviceImage} />
 
+        <div className="flex h-[112px] items-center justify-center overflow-hidden rounded-2xl bg-[var(--bg-card)]">
+          <img src="/mascotte/localisation.png" alt="Maison repérée sur la carte" className="h-full w-full object-contain" />
+        </div>
+
         {/* Position actuelle */}
         <div>
           <button
@@ -382,6 +386,10 @@ function ProblemStep({ serviceName, serviceImage, location, onBack, onSubmit }: 
           Vous pouvez en envoyer plusieurs : ils seront dans la conversation de votre demande.
         </div>
 
+        <div className="flex h-[94px] justify-end overflow-hidden">
+          <img src="/mascotte/vocal.png" alt="Téléphone prêt à enregistrer un message vocal" className="h-full w-[150px] object-contain object-right" />
+        </div>
+
         {drafts.map(draft => draft.voiceNote ? (
           <VoiceBubble key={draft.id} note={draft.voiceNote} onDelete={() => remove(draft.id)} />
         ) : (
@@ -395,6 +403,24 @@ function ProblemStep({ serviceName, serviceImage, location, onBack, onSubmit }: 
           </div>
         ))}
         <div ref={bottomRef} />
+
+        <div className="rounded-2xl border border-[#2d7ff9]/15 bg-[var(--bg-card)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
+          <p className="text-[14px] font-bold text-[var(--text-primary)]">Comment se passe le paiement ?</p>
+          <ol className="mt-3 space-y-2.5">
+            <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">1</span>
+              <span><strong className="font-semibold text-[var(--text-primary)]">Un agent vous appelle</strong> pour comprendre le besoin et convenir du prix et de la date.</span>
+            </li>
+            <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">2</span>
+              <span>Vous versez l’<strong className="font-semibold text-[var(--text-primary)]">acompte convenu avec l’agent</strong>, puis Wekan vous envoie un artisan.</span>
+            </li>
+            <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">3</span>
+              <span>Vous réglez le <strong className="font-semibold text-[var(--text-primary)]">reste après l’intervention</strong>.</span>
+            </li>
+          </ol>
+        </div>
       </div>
 
       <div className="flex-shrink-0 space-y-3 bg-[var(--bg-primary)] px-3 pb-6 pt-2">
@@ -425,18 +451,13 @@ function DoneStep({ request, onSeeRequests, onHome }: { request: ServiceRequest;
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <div className="relative mb-7">
-          <span className="absolute inset-0 animate-ping rounded-full bg-[#2d7ff9]/20" />
-          <span className="relative flex h-24 w-24 items-center justify-center rounded-full text-white shadow-[0_12px_28px_rgba(45,127,249,0.35)]" style={{ backgroundColor: ACCENT }}>
-            <Phone size={40} strokeWidth={2} />
-          </span>
-        </div>
+        <img src="/mascotte/appel-agent.png" alt="Un agent Wekan vous appelle" className="mb-4 h-[172px] w-full max-w-[260px] object-contain" />
         <h1 className="text-[24px] font-bold leading-tight tracking-[-0.03em] text-[var(--text-primary)]">
           Un agent va vous appeler dans un instant
         </h1>
         <p className="mt-3 text-[14px] leading-relaxed text-[var(--text-secondary)]">
           Il prendra en charge votre demande de <span className="font-semibold text-[var(--text-primary)]">{request.serviceName.toLowerCase()}</span>,
-          puis fixera avec vous la date d’intervention et le prix. Gardez votre téléphone à portée de main.
+          puis fixera avec vous la date d’intervention, le prix et le montant de l’acompte. Après le versement de l’acompte, Wekan vous enverra un artisan ; le reste sera à régler après l’intervention. Gardez votre téléphone à portée de main.
         </p>
       </div>
 

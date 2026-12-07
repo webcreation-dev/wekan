@@ -5,10 +5,12 @@ import { Bell, CheckCircle, Info, Tag, AlertTriangle, ChevronRight } from 'lucid
 import { Screen, Notification } from '@/types'
 import { MOCK_NOTIFICATIONS } from '@/data/mock'
 import TabBar from '@/components/ui/TabBar'
+import AppHeader from '@/components/ui/AppHeader'
 
 interface NotificationsScreenProps {
   onNavigate: (screen: Screen, serviceId?: string) => void
   onViewServicePage: (serviceId: string) => void
+  onBack: () => void
 }
 
 const TYPE_CONFIG = {
@@ -18,7 +20,7 @@ const TYPE_CONFIG = {
   warning: { icon: AlertTriangle,color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20' },
 }
 
-export default function NotificationsScreen({ onNavigate, onViewServicePage }: NotificationsScreenProps) {
+export default function NotificationsScreen({ onNavigate, onViewServicePage, onBack }: NotificationsScreenProps) {
   const [notifs, setNotifs] = useState<Notification[]>(MOCK_NOTIFICATIONS)
   const markAllRead = () => setNotifs(prev => prev.map(n => ({ ...n, read: true })))
   const markRead = (id: string) => setNotifs(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))
@@ -26,42 +28,42 @@ export default function NotificationsScreen({ onNavigate, onViewServicePage }: N
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-primary)]">
-      <div className="flex items-center justify-between px-4 pt-5 pb-4 border-b border-[var(--border)]">
-        <div>
-          <h1 className="text-[20px] font-bold text-[var(--text-primary)]">Notifications</h1>
-          {unreadCount > 0 && <p className="text-[12px] text-[var(--text-secondary)]">{unreadCount} non lue(s)</p>}
+      <header className="px-4 pb-4 pt-5">
+        <AppHeader title="Notifications" onNavigate={onNavigate} back onBack={onBack} />
+        <div className="mt-2 flex items-center justify-between px-1">
+          <p className="text-[12px] text-[var(--text-secondary)]">{unreadCount} non lue(s)</p>
+          {unreadCount > 0 && <button onClick={markAllRead} className="text-[12px] font-semibold text-[#2d7ff9]">Tout marquer lu</button>}
         </div>
-        {unreadCount > 0 && <button onClick={markAllRead} className="text-[12px] font-semibold text-[#2d7ff9]">Tout marquer lu</button>}
-      </div>
+      </header>
 
-      <div className="flex-1 overflow-y-auto screen-scroll pb-28">
+      <div className="screen-scroll flex-1 overflow-y-auto px-4 pb-28">
         {notifs.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-3">
             <Bell size={40} className="text-[var(--text-muted)]" />
             <p className="text-[14px] text-[var(--text-muted)]">Aucune notification</p>
           </div>
         ) : (
-          <div className="divide-y divide-[var(--border)]">
+          <div className="space-y-3">
             {notifs.map(notif => {
               const cfg = TYPE_CONFIG[notif.type]
               const Icon = cfg.icon
               return (
-                <div key={notif.id} className={`flex items-start gap-3 px-4 py-4 ${!notif.read ? 'bg-[#2d7ff9]/4' : ''}`}>
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${cfg.bg} border ${cfg.border}`}>
+                <article key={notif.id} className={`relative flex items-start gap-3 rounded-2xl border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.035)] transition-colors ${!notif.read ? 'border-[#2d7ff9]/20 bg-[var(--bg-card)]' : 'border-[var(--border)] bg-[var(--bg-card)]'}`}>
+                  <div className={`mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${cfg.bg} border ${cfg.border}`}>
                     <Icon size={16} className={cfg.color} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <p className={`text-[14px] text-[var(--text-primary)] leading-tight ${!notif.read ? 'font-bold' : 'font-semibold'}`}>{notif.title}</p>
-                      <span className="text-[10px] text-[var(--text-muted)] whitespace-nowrap flex-shrink-0 mt-0.5">{notif.time}</span>
+                      <p className={`text-[14px] leading-snug text-[var(--text-primary)] ${!notif.read ? 'font-bold' : 'font-semibold'}`}>{notif.title}</p>
+                      <span className="mt-0.5 flex-shrink-0 whitespace-nowrap text-[10px] text-[var(--text-muted)]">{notif.time}</span>
                     </div>
-                    <p className="text-[13px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">{notif.body}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">{notif.body}</p>
 
                     {/* Promo/info → service page (description), NOT booking flow */}
                     {notif.serviceId && (notif.type === 'promo' || notif.type === 'info') && (
                       <button
                         onClick={() => { markRead(notif.id); onViewServicePage(notif.serviceId!) }}
-                        className="flex items-center gap-1 mt-1.5 text-[11px] font-semibold text-[#2d7ff9]"
+                        className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-[#2d7ff9]"
                       >
                         Voir le service <ChevronRight size={11} />
                       </button>
@@ -71,14 +73,14 @@ export default function NotificationsScreen({ onNavigate, onViewServicePage }: N
                     {notif.type === 'success' && notif.serviceId && (
                       <button
                         onClick={() => { markRead(notif.id); onNavigate('provider-tracking') }}
-                        className="flex items-center gap-1 mt-1.5 text-[11px] font-semibold text-green-500"
+                        className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-green-500"
                       >
                         Suivre le prestataire <ChevronRight size={11} />
                       </button>
                     )}
                   </div>
-                  {!notif.read && <div className="w-2 h-2 rounded-full bg-[#2d7ff9] flex-shrink-0 mt-2" />}
-                </div>
+                  {!notif.read && <div aria-label="Non lue" className="mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full bg-[#2d7ff9]" />}
+                </article>
               )
             })}
           </div>
