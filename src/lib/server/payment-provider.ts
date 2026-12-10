@@ -13,6 +13,11 @@ import { ApiError } from './http'
 export type Operator = 'MTN' | 'MOOV' | 'CELTIIS'
 export const OPERATORS: Operator[] = ['MTN', 'MOOV', 'CELTIIS']
 export type ProviderStatus = 'pending' | 'succeeded' | 'failed'
+export interface ProviderCheck {
+  status: ProviderStatus
+  /** Motif d'échec lisible par le client (ex. « Votre solde Mobile Money est insuffisant. ») */
+  reason?: string
+}
 
 const SIMULATION_DELAY_MS = 6000
 const provider = process.env.PAYMENT_PROVIDER ?? 'simulation'
@@ -40,8 +45,8 @@ export async function initiate(input: InitiateInput): Promise<string> {
 }
 
 /** Interroge le prestataire sur l'état d'un paiement (et vérifie le montant). */
-export async function check(payment: { providerRef: string | null; amount: number; createdAt: Date }): Promise<ProviderStatus> {
-  if (isSimulation) return Date.now() - payment.createdAt.getTime() >= SIMULATION_DELAY_MS ? 'succeeded' : 'pending'
+export async function check(payment: { providerRef: string | null; amount: number; createdAt: Date }): Promise<ProviderCheck> {
+  if (isSimulation) return { status: Date.now() - payment.createdAt.getTime() >= SIMULATION_DELAY_MS ? 'succeeded' : 'pending' }
   if (provider === 'locapay') return locapayStatus(payment)
   throw new ApiError(501, 'Le paiement Mobile Money n’est pas configuré.')
 }
@@ -92,20 +97,21 @@ async function locapayCreate(input: InitiateInput) {
   return input.reference
 }
 
-async function locapayStatus(payment: { providerRef: string | null; amount: number }): Promise<ProviderStatus> {
-  if (!payment.providerRef) return 'failed'
-  let data: { status?: string; amount?: number }
+async function locapayStatus(payment: { providerRef: string | null; amount: number }): Promise<ProviderCheck> {
+  if (!payment.providerRef) return { status: 'failed' }
+  let data: { status?: string; amount?: number; failureReason?: string | null }
   try {
     data = await locapay(`/partner-payments/${encodeURIComponent(payment.providerRef)}`, { method: 'GET' })
   } catch {
-    return 'pending' // LocaPay injoignable : on réessaiera au prochain contrôle
+    return { status: 'pending' } // LocaPay injoignable : on réessaiera au prochain contrôle
   }
   if (data.status === 'SUCCESSFUL') {
     if (Number(data.amount) !== payment.amount) {
       console.error(`LocaPay : montant incohérent pour ${payment.providerRef}`, data)
-      return 'failed'
+      return { status: 'failed' }
     }
-    return 'succeeded'
+    return { status: 'succeeded' }
   }
-  return data.status === 'FAILED' ? 'failed' : 'pending'
+  if (data.status === 'FAILED') return { status: 'failed', reason: data.failureReason || undefined }
+  return { status: 'pending' }
 }

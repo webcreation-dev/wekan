@@ -239,4 +239,6 @@ export interface RequestPayment {
   operator: PaymentOperator
   msisdn: string
   status: PaymentStatus
+  /** Motif d'échec (ex. « Votre solde Mobile Money est insuffisant. ») */
+  failureReason?: string
 }

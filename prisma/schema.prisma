@@ -94,6 +94,7 @@ model Payment {
   msisdn      String   // numéro débité
   status      String   @default("pending") // pending | succeeded | failed
   providerRef String?
+  failureReason String? // motif d'échec affiché au client (ex. solde insuffisant)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

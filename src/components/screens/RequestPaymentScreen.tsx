@@ -72,7 +72,7 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
           if (requestId) loadRequest(requestId).catch(() => {})
         } else if (latest.status === 'failed') {
           setStep('FORM')
-          setError('Le paiement a été refusé ou annulé. Veuillez réessayer.')
+          setError(latest.failureReason || 'Le paiement a été refusé ou annulé. Veuillez réessayer.')
         }
       } catch { /* on réessaie au prochain tour */ }
     }, 2000)

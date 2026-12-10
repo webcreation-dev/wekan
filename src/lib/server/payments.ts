@@ -11,6 +11,7 @@ export function toPaymentDto(p: Payment): RequestPayment {
     operator: p.operator as RequestPayment['operator'],
     msisdn: p.msisdn,
     status: p.status as RequestPayment['status'],
+    failureReason: p.failureReason ?? undefined,
   }
 }
 
@@ -21,9 +22,12 @@ export function toPaymentDto(p: Payment): RequestPayment {
  */
 export async function settlePayment(payment: Payment): Promise<Payment> {
   if (payment.status !== 'pending') return payment
-  const status = await check(payment)
+  const { status, reason } = await check(payment)
   if (status === 'pending') return payment
-  const { count } = await db.payment.updateMany({ where: { id: payment.id, status: 'pending' }, data: { status } })
+  const { count } = await db.payment.updateMany({
+    where: { id: payment.id, status: 'pending' },
+    data: { status, failureReason: status === 'failed' ? reason ?? null : null },
+  })
   if (count === 1 && status === 'succeeded') await confirmInConversation(payment.requestId, payment.amount)
   return (await db.payment.findUnique({ where: { id: payment.id } }))!
 }
