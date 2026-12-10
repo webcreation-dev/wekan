@@ -7,12 +7,14 @@ import { api } from '@/lib/api-client'
 import AdminLogin, { AgentUser } from '@/components/admin/AdminLogin'
 import RequestsView from '@/components/admin/RequestsView'
 import UsersView from '@/components/admin/UsersView'
+import PaymentsView from '@/components/admin/PaymentsView'
 import { C } from '@/components/admin/ui'
 
-type View = 'requests' | 'users'
+type View = 'requests' | 'payments' | 'users'
 
 const NAV: { id: View; label: string }[] = [
   { id: 'requests', label: 'Demandes' },
+  { id: 'payments', label: 'Paiements' },
   { id: 'users', label: 'Utilisateurs' },
 ]
 
@@ -21,6 +23,8 @@ export default function AdminPage() {
   const [checking, setChecking] = useState(true)
   const [view, setView] = useState<View>('requests')
   const [awaiting, setAwaiting] = useState(0)
+  // Demande à ouvrir dans la vue Demandes (clic depuis Paiements)
+  const [focusRequestId, setFocusRequestId] = useState<string | null>(null)
 
   // Session déjà ouverte ?
   useEffect(() => {
@@ -76,7 +80,8 @@ export default function AdminPage() {
 
       <main className="min-w-0 flex-1 overflow-y-auto">
         {/* La vue Demandes reste montée pour garder le compteur « à appeler » à jour */}
-        <div className={view === 'requests' ? '' : 'hidden'}><RequestsView onAwaitingChange={onAwaitingChange} /></div>
+        <div className={view === 'requests' ? '' : 'hidden'}><RequestsView onAwaitingChange={onAwaitingChange} focusRequestId={focusRequestId} onFocusHandled={() => setFocusRequestId(null)} /></div>
+        {view === 'payments' && <PaymentsView onOpenRequest={id => { setFocusRequestId(id); setView('requests') }} />}
         {view === 'users' && <UsersView />}
       </main>
     </div>

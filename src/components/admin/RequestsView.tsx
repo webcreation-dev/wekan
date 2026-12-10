@@ -11,7 +11,12 @@ import { C, STATUS, StatusPill, ViewHeader, fcfa, formatPhone } from './ui'
 
 const PAGE_SIZE = 25
 
-export default function RequestsView({ onAwaitingChange }: { onAwaitingChange?: (n: number) => void }) {
+export default function RequestsView({ onAwaitingChange, focusRequestId, onFocusHandled }: {
+  onAwaitingChange?: (n: number) => void
+  /** Ouvrir directement cette demande (ex. depuis la vue Paiements) */
+  focusRequestId?: string | null
+  onFocusHandled?: () => void
+}) {
   const [requests, setRequests] = useState<AgentRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -41,6 +46,12 @@ export default function RequestsView({ onAwaitingChange }: { onAwaitingChange?: 
     const iv = setInterval(load, 15000)
     return () => clearInterval(iv)
   }, [load])
+
+  useEffect(() => {
+    if (!focusRequestId) return
+    setSelectedId(focusRequestId)
+    onFocusHandled?.()
+  }, [focusRequestId, onFocusHandled])
 
   const selected = requests.find(r => r.id === selectedId) ?? null
 
