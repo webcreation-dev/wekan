@@ -265,7 +265,9 @@ export default function RequestPanel({ request, onClose, onChanged }: {
               Lieu :{' '}
               {request.location
                 ? <a href={`https://www.google.com/maps?q=${request.location.lat},${request.location.lng}`} target="_blank" rel="noreferrer" className="text-[#2d7ff9] hover:underline">{request.location.label}</a>
-                : <span className="italic">non renseigné, à demander au client</span>}
+                : request.locationDescribed
+                  ? <span className="text-[#B26A00]">décrit par le client, voir la conversation</span>
+                  : <span className="italic">non renseigné, à demander au client</span>}
             </p>
           </Section>
 

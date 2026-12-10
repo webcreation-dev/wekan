@@ -65,6 +65,7 @@ export function toRequestDto(r: RequestWithMessages, viewer: 'client' | 'agent' 
     serviceImage: r.serviceImage,
     createdAt: createdLabel(r.createdAt),
     location: r.locationLabel && r.lat != null && r.lng != null ? { label: r.locationLabel, lat: r.lat, lng: r.lng } : null,
+    locationDescribed: Boolean(r.locationLabel) && (r.lat == null || r.lng == null),
     voiceNote: firstVoice ? toMessageDto(firstVoice).voiceNote : undefined,
     description: texts.length ? texts.join('\n') : undefined,
     status: r.status as ServiceRequest['status'],

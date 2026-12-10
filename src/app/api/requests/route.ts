@@ -18,7 +18,8 @@ export const GET = handler(async () => {
 
 /**
  * Création d'une demande.
- * Corps : { serviceId, location: { label, lat, lng } | null, messages: [{ text } | { voiceId }] }
+ * Corps : { serviceId, location: { label, lat, lng } | { described: true }, messages: [{ text } | { voiceId }] }
+ * Le lieu est obligatoire : position GPS / lieu enregistré, ou décrit par vocal ou message.
  * Les vocaux sont envoyés au préalable via POST /api/voices.
  */
 export const POST = handler(async (req: Request) => {
@@ -28,10 +29,12 @@ export const POST = handler(async (req: Request) => {
   const service = getRequestService(str(body.serviceId, 40))
   if (service.name === 'Service') throw new ApiError(400, 'Service inconnu.')
 
-  const loc = body.location as { label?: unknown; lat?: unknown; lng?: unknown } | null | undefined
-  const location = loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lng))
-    ? { label: str(loc.label, 40) || 'Position actuelle', lat: Number(loc.lat), lng: Number(loc.lng) }
-    : null
+  const loc = body.location as { label?: unknown; lat?: unknown; lng?: unknown; described?: unknown } | null | undefined
+  const hasCoords = loc != null && loc.lat != null && loc.lng != null && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lng))
+  const location: { label: string; lat: number | null; lng: number | null } | null = hasCoords
+    ? { label: str(loc!.label, 40) || 'Position actuelle', lat: Number(loc!.lat), lng: Number(loc!.lng) }
+    : loc?.described === true ? { label: 'Décrit par le client', lat: null, lng: null } : null
+  if (!location) throw new ApiError(400, 'Indiquez le lieu : votre position, un lieu enregistré, ou décrivez-le par vocal ou message.')
 
   const rawMessages = Array.isArray(body.messages) ? body.messages.slice(0, 30) : []
   const messages: { text?: string; voiceId?: string }[] = []
@@ -52,9 +55,9 @@ export const POST = handler(async (req: Request) => {
         serviceId: service.id,
         serviceName: service.name,
         serviceImage: service.image,
-        locationLabel: location?.label,
-        lat: location?.lat,
-        lng: location?.lng,
+        locationLabel: location.label,
+        lat: location.lat,
+        lng: location.lng,
         agentUnread: messages.length,
         clientUnread: 1,
       },

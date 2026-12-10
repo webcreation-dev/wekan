@@ -101,7 +101,7 @@ function RequestCard({ request, onViewTracking, onViewInvoice, onComplete, onPay
       {!awaitingCall && (
         <>
           <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-            <MapPin size={13} className="text-[var(--text-muted)]" /> {request.location?.label ?? 'Lieu à préciser'}
+            <MapPin size={13} className="text-[var(--text-muted)]" /> {request.location?.label ?? (request.locationDescribed ? 'Lieu décrit dans la conversation' : 'Lieu à préciser')}
           </p>
 
           {/* Date et prix : renseignés par l'agent après l'appel */}

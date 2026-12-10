@@ -162,7 +162,7 @@ export default function RequestsView({ onAwaitingChange, focusRequestId, onFocus
                     <div className={`tabular-nums ${C.muted}`}>{formatPhone(r.client.phone)}</div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">{r.serviceName}</td>
-                  <td className={`max-w-[220px] px-3 py-2.5 ${C.muted}`}>{r.location?.label ?? '—'}</td>
+                  <td className={`max-w-[220px] px-3 py-2.5 ${C.muted}`}>{r.location?.label ?? (r.locationDescribed ? 'Décrit (voir conversation)' : '—')}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {r.date ? <>{r.date}<div className={C.muted}>{r.time}</div></> : <span className={C.muted}>À fixer</span>}
                   </td>

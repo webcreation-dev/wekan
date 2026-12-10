@@ -205,7 +205,9 @@ export interface ServiceRequest {
   serviceName: string
   serviceImage: string
   createdAt: string          // libellé lisible (« Aujourd'hui, 10:42 »)
-  location: RequestLocation | null  // null = « je le ferai plus tard »
+  location: RequestLocation | null  // null = pas de coordonnées
+  /** Lieu décrit par le client (vocal ou message) dans la conversation, sans coordonnées */
+  locationDescribed?: boolean
   voiceNote?: { url: string; durationSec: number; waveform?: number[] }
   description?: string
   status: RequestStatus

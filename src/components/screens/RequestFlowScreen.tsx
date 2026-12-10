@@ -3,7 +3,8 @@
 /**
  * ─── RequestFlowScreen ──────────────────────────────────────────────────────
  * Parcours de demande : une vue d'introduction (feuille de route), puis 3 étapes :
- *   1. Lieu      : position actuelle (GPS) ou lieu enregistré, ou « plus tard »
+ *   1. Lieu      : position actuelle (GPS), lieu enregistré, ou description du lieu
+ *                  par vocal / message (obligatoire)
  *   2. Le souci  : message vocal + texte facultatif
  *   3. Envoyée   : un agent va appeler le client pour fixer date et prix
  */
@@ -11,11 +12,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowRight, Bookmark, Check, ChevronLeft, Loader2, MapPin, Mic, Phone, Trash2,
+  ArrowRight, Bookmark, Check, ChevronLeft, Loader2, MapPin, MessageSquareText, Mic, Phone, Trash2,
 } from 'lucide-react'
 import { RequestLocation, ServiceRequest } from '@/types'
 import { getRequestService } from '@/data/trades'
 import { DraftMessage, useRequestsStore } from '@/store/requestsStore'
+import { VoiceNoteData } from '@/components/ui/VoiceNote'
 import GoogleMapsIcon from '@/components/ui/GoogleMapsIcon'
 import { errorMessage } from '@/lib/api-client'
 import { VoiceBubble, VoiceComposer } from '@/components/ui/VoiceNote'
@@ -85,9 +87,9 @@ function ServiceChip({ name, image }: { name: string; image: string }) {
 
 // ── Introduction : feuille de route du parcours ───────────────────────────────
 const ROADMAP = [
-  { Icon: MapPin, color: '#2d7ff9', title: 'Indiquez le lieu', text: 'Vous êtes sur place ? Un clic et on a votre position.' },
+  { Icon: MapPin, color: '#2d7ff9', title: 'Indiquez le lieu', text: 'Sur place ? Un clic et on a votre position. Sinon, décrivez-le.' },
   { Icon: Mic,    color: '#f59e0b', title: 'Expliquez votre problème', text: 'Un message vocal ou quelques mots suffisent.' },
-  { Icon: Phone,  color: '#10b981', title: 'On vous appelle', text: 'En moins d’1 h, pour fixer la date et le prix.' },
+  { Icon: Phone,  color: '#10b981', title: 'On vous appelle', text: 'En moins d’1 h, pour fixer la date et l’avance.' },
 ]
 
 function IntroStep({ serviceName, serviceImage, onBack, onStart }: {
@@ -155,9 +157,19 @@ function LocationStep({ serviceName, serviceImage, onBack, onNext }: {
   serviceName: string
   serviceImage: string
   onBack: () => void
-  onNext: (location: RequestLocation | null) => void
+  onNext: (location: RequestLocation | null, placeMessages: DraftMessage[]) => void
 }) {
   const { savedPlaces, savePlace, loadPlaces } = useRequestsStore()
+  // Pas sur place : le client décrit le lieu par vocal ou message
+  const [placeDrafts, setPlaceDrafts] = useState<Draft[]>([])
+  const [placeText, setPlaceText] = useState('')
+  const addPlace = (d: DraftMessage) => setPlaceDrafts(prev => [...prev, { ...d, id: `${Date.now()}-${prev.length}` }])
+  const removePlace = (id: string) => setPlaceDrafts(prev => {
+    const target = prev.find(d => d.id === id)
+    if (target?.voiceNote) URL.revokeObjectURL(target.voiceNote.url)
+    return prev.filter(d => d.id !== id)
+  })
+  const sendPlaceText = () => { if (placeText.trim()) { addPlace({ text: placeText.trim() }); setPlaceText('') } }
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   useEffect(() => { loadPlaces() }, [loadPlaces])
@@ -191,7 +203,17 @@ function LocationStep({ serviceName, serviceImage, onBack, onNext }: {
     )
   }
 
+  const describing = selectedId === 'describe'
+  const canContinue = describing ? placeDrafts.length > 0 || placeText.trim().length > 0 : Boolean(selectedId)
+
   const confirm = async () => {
+    if (describing) {
+      onNext(null, [
+        ...placeDrafts.map(({ text, voiceNote }) => ({ text, voiceNote })),
+        ...(placeText.trim() ? [{ text: placeText.trim() }] : []),
+      ])
+      return
+    }
     if (selectedId === 'current' && current) {
       const location = { label: saveIt ? placeLabel : 'Position actuelle', ...current }
       if (saveIt) {
@@ -199,11 +221,11 @@ function LocationStep({ serviceName, serviceImage, onBack, onNext }: {
         try { await savePlace(location) } catch (err) { setSaveError(errorMessage(err)); setSaving(false); return }
         setSaving(false)
       }
-      onNext(location)
+      onNext(location, [])
       return
     }
     const place = savedPlaces.find(p => p.id === selectedId)
-    if (place) onNext({ label: place.label, lat: place.lat, lng: place.lng })
+    if (place) onNext({ label: place.label, lat: place.lat, lng: place.lng }, [])
   }
 
   return (
@@ -309,14 +331,63 @@ function LocationStep({ serviceName, serviceImage, onBack, onNext }: {
             </div>
           </div>
         )}
+
+        {/* Pas sur place : décrire le lieu */}
+        <div>
+          <button
+            onClick={() => setSelectedId('describe')}
+            className={`flex w-full items-center gap-3.5 rounded-2xl border-2 bg-[var(--bg-card)] p-4 text-left transition-colors ${
+              describing ? 'border-[#2d7ff9]' : 'border-transparent'
+            }`}
+          >
+            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600">
+              <MessageSquareText size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold text-[var(--text-primary)]">Décrire le lieu</span>
+              <span className="mt-0.5 block text-[12px] text-[var(--text-secondary)]">
+                Pas sur place ? Expliquez-nous où c’est par un vocal ou un message
+              </span>
+            </span>
+            {describing && (
+              <span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ backgroundColor: ACCENT }}>
+                <Check size={14} strokeWidth={3} />
+              </span>
+            )}
+          </button>
+
+          {describing && (
+            <div className="mt-3 space-y-3 rounded-2xl bg-[var(--bg-card)] p-3">
+              <p className="px-1 text-[12px] leading-snug text-[var(--text-secondary)]">
+                Quartier, rue, repères (pharmacie, église, couleur du portail…). Maintenez le micro <Mic size={12} className="inline -mt-0.5" /> pour un vocal.
+              </p>
+              {placeDrafts.map(draft => draft.voiceNote ? (
+                <VoiceBubble key={draft.id} note={draft.voiceNote} onDelete={() => removePlace(draft.id)} />
+              ) : (
+                <div key={draft.id} className="flex items-center justify-end gap-2">
+                  <button onClick={() => removePlace(draft.id)} aria-label="Supprimer le message" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-red-500/10 active:text-red-500">
+                    <Trash2 size={18} />
+                  </button>
+                  <div className="max-w-[78%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#2d7ff9] px-4 py-3 text-[15px] leading-relaxed text-white">
+                    {draft.text}
+                  </div>
+                </div>
+              ))}
+              <VoiceComposer
+                text={placeText}
+                onTextChange={setPlaceText}
+                onSendText={sendPlaceText}
+                onVoice={(note: VoiceNoteData) => addPlace({ voiceNote: note })}
+                placeholder="Ex : Cotonou, Fidjrossè, derrière la pharmacie…"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex-shrink-0 space-y-2 bg-[var(--bg-primary)] px-4 pb-6 pt-3">
         {saveError && <p className="text-center text-[12px] text-red-500">{saveError}</p>}
-        <PrimaryButton onClick={confirm} disabled={!selectedId} loading={saving}>Continuer</PrimaryButton>
-        <button onClick={() => onNext(null)} className="h-11 w-full text-[14px] font-semibold text-[#2d7ff9]">
-          Je le ferai plus tard
-        </button>
+        <PrimaryButton onClick={confirm} disabled={!canContinue} loading={saving}>Continuer</PrimaryButton>
       </div>
     </div>
   )
@@ -378,7 +449,7 @@ function ProblemStep({ serviceName, serviceImage, location, onBack, onSubmit }: 
       <div className="screen-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-4 pt-5">
         <ServiceChip name={serviceName} image={serviceImage} />
         <p className="flex items-center gap-1.5 px-1 text-[12px] text-[var(--text-secondary)]">
-          <MapPin size={13} /> {location ? location.label : 'Lieu à préciser avec l’agent'}
+          <MapPin size={13} /> {location ? location.label : 'Lieu décrit par vocal / message'}
         </p>
 
         <div className="mx-auto w-fit max-w-[90%] rounded-xl bg-[#fff6d9] px-3.5 py-2 text-center text-[12px] leading-snug text-[#6b5a1e] dark:bg-amber-500/10 dark:text-amber-300">
@@ -409,15 +480,15 @@ function ProblemStep({ serviceName, serviceImage, location, onBack, onSubmit }: 
           <ol className="mt-3 space-y-2.5">
             <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
               <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">1</span>
-              <span><strong className="font-semibold text-[var(--text-primary)]">Un agent vous appelle</strong> pour comprendre le besoin et convenir du prix et de la date.</span>
+              <span><strong className="font-semibold text-[var(--text-primary)]">Un agent vous appelle</strong> pour comprendre le besoin et fixer la date et l’avance.</span>
             </li>
             <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
               <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">2</span>
-              <span>Vous versez l’<strong className="font-semibold text-[var(--text-primary)]">acompte convenu avec l’agent</strong>, puis Wekan vous envoie un artisan.</span>
+              <span>Vous payez l’<strong className="font-semibold text-[var(--text-primary)]">avance</strong> par Mobile Money, puis Wekan vous envoie un artisan.</span>
             </li>
             <li className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
               <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#2d7ff9]/10 text-[11px] font-bold text-[#2d7ff9]">3</span>
-              <span>Vous réglez le <strong className="font-semibold text-[var(--text-primary)]">reste après l’intervention</strong>.</span>
+              <span>Après l’évaluation sur place, vous payez le <strong className="font-semibold text-[var(--text-primary)]">montant restant</strong>.</span>
             </li>
           </ol>
         </div>
@@ -457,7 +528,7 @@ function DoneStep({ request, onSeeRequests, onHome }: { request: ServiceRequest;
         </h1>
         <p className="mt-3 text-[14px] leading-relaxed text-[var(--text-secondary)]">
           Il prendra en charge votre demande de <span className="font-semibold text-[var(--text-primary)]">{request.serviceName.toLowerCase()}</span>,
-          puis fixera avec vous la date d’intervention, le prix et le montant de l’acompte. Après le versement de l’acompte, Wekan vous enverra un artisan ; le reste sera à régler après l’intervention. Gardez votre téléphone à portée de main.
+          puis fixera avec vous la date d’intervention et l’avance à payer. Après le paiement de l’avance, Wekan vous enverra un artisan ; le montant restant sera fixé après l’évaluation sur place. Gardez votre téléphone à portée de main.
         </p>
       </div>
 
@@ -475,6 +546,7 @@ export default function RequestFlowScreen({ serviceId, onBack, onSeeRequests, on
   const createRequest = useRequestsStore(state => state.createRequest)
   const [step, setStep] = useState<Step>('intro')
   const [location, setLocation] = useState<RequestLocation | null>(null)
+  const [placeMessages, setPlaceMessages] = useState<DraftMessage[]>([])
   const [created, setCreated] = useState<ServiceRequest | null>(null)
 
   if (step === 'done' && created) {
@@ -489,7 +561,15 @@ export default function RequestFlowScreen({ serviceId, onBack, onSeeRequests, on
         location={location}
         onBack={() => setStep('location')}
         onSubmit={async messages => {
-          setCreated(await createRequest({ serviceId: service.id, location, messages }))
+          // Lieu décrit : ces vocaux / messages ouvrent la conversation, annoncés pour l'agent
+          const place: DraftMessage[] = placeMessages.length
+            ? [{ text: '📍 Description du lieu de l’intervention :' }, ...placeMessages]
+            : []
+          setCreated(await createRequest({
+            serviceId: service.id,
+            location: location ?? { described: true },
+            messages: [...place, ...messages],
+          }))
           setStep('done')
         }}
       />
@@ -505,7 +585,7 @@ export default function RequestFlowScreen({ serviceId, onBack, onSeeRequests, on
       serviceName={service.name}
       serviceImage={service.image}
       onBack={() => setStep('intro')}
-      onNext={loc => { setLocation(loc); setStep('problem') }}
+      onNext={(loc, place) => { setLocation(loc); setPlaceMessages(place); setStep('problem') }}
     />
   )
 }

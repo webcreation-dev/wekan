@@ -15,7 +15,8 @@ export interface DraftMessage {
 
 interface NewRequest {
   serviceId: string
-  location: RequestLocation | null
+  /** Coordonnées, ou lieu décrit par vocal / message (dans les messages) */
+  location: RequestLocation | { described: true }
   messages: DraftMessage[]
 }
 
