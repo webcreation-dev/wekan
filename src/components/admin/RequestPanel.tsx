@@ -219,6 +219,24 @@ export default function RequestPanel({ request, onClose, onChanged }: {
     }
   }
 
+  const remove = async () => {
+    const ok = window.confirm(
+      `Supprimer définitivement la demande ${request.ref} ?\n\n` +
+      'La conversation, les vocaux' + (paid > 0 ? ` et l’historique des paiements (${fcfa(paid)} encaissés)` : ' et les paiements') +
+      ' seront effacés. Cette action est irréversible.',
+    )
+    if (!ok) return
+    setBusy(true); setError('')
+    try {
+      await api(`/agent/requests/${request.id}`, { method: 'DELETE' })
+      onClose()
+      await onChanged()
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       <div className="fixed inset-0 z-40 bg-[#0d1b2a]/20" onClick={onClose} />
@@ -299,6 +317,10 @@ export default function RequestPanel({ request, onClose, onChanged }: {
               Rouvrir la demande
             </button>
           )}
+          <button onClick={remove} disabled={busy} title="Supprimer définitivement"
+            className={`${C.btn} px-3 text-[#C62828] hover:border-[#C62828]`}>
+            Supprimer
+          </button>
         </footer>
       </aside>
     </>

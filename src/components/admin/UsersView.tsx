@@ -69,6 +69,25 @@ export default function UsersView() {
     }
   }
 
+  const removeUser = async (u: AgentUserRow) => {
+    const ok = window.confirm(
+      `Supprimer définitivement le compte de ${fullName(u)} (+229 ${formatPhone(u.phone)}) ?\n\n` +
+      `Ses ${u.requests} demande${u.requests > 1 ? 's' : ''}, conversations, vocaux et paiements seront effacés. ` +
+      'Cette action est irréversible.',
+    )
+    if (!ok) return
+    setBusyId(u.id)
+    try {
+      await api(`/agent/users/${u.id}`, { method: 'DELETE' })
+      setUsers(prev => prev.filter(x => x.id !== u.id))
+      setToast(`Compte de ${fullName(u)} supprimé.`)
+    } catch (err) {
+      setToast(errorMessage(err))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const q = search.trim().toLowerCase()
   const qDigits = q.replace(/\s/g, '')
   const filtered = users.filter(u =>
@@ -95,18 +114,18 @@ export default function UsersView() {
           <table className="w-full min-w-[820px] border-collapse">
             <thead>
               <tr>
-                {['Inscrit le', 'Nom', 'Téléphone', 'E-mail', 'Demandes', 'Mot de passe'].map(h => (
-                  <th key={h} className={`bg-[#F6F8FB] px-3 py-2.5 text-left text-[12px] font-medium ${C.muted} ${h === 'Demandes' ? 'text-right' : ''}`}>{h}</th>
+                {['Inscrit le', 'Nom', 'Téléphone', 'E-mail', 'Demandes', 'Mot de passe', ''].map((h, i) => (
+                  <th key={i} className={`bg-[#F6F8FB] px-3 py-2.5 text-left text-[12px] font-medium ${C.muted} ${h === 'Demandes' ? 'text-right' : ''}`}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className={`px-3 py-10 text-center text-[13px] ${C.muted}`}>Chargement…</td></tr>
+                <tr><td colSpan={7} className={`px-3 py-10 text-center text-[13px] ${C.muted}`}>Chargement…</td></tr>
               ) : error ? (
-                <tr><td colSpan={6} className="px-3 py-10 text-center text-[13px] text-[#C62828]">{error}</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-[13px] text-[#C62828]">{error}</td></tr>
               ) : shown.length === 0 ? (
-                <tr><td colSpan={6} className={`px-3 py-10 text-center text-[13px] ${C.muted}`}>Aucun utilisateur.</td></tr>
+                <tr><td colSpan={7} className={`px-3 py-10 text-center text-[13px] ${C.muted}`}>Aucun utilisateur.</td></tr>
               ) : shown.map(u => (
                 <tr key={u.id} className="border-t border-[#EEF2F7] text-[13px]">
                   <td className="whitespace-nowrap px-3 py-2.5">{new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
@@ -124,6 +143,12 @@ export default function UsersView() {
                         {busyId === u.id ? 'Réinitialisation…' : 'Réinitialiser'}
                       </button>
                     )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                    <button onClick={() => removeUser(u)} disabled={busyId === u.id}
+                      className={`${C.btn} px-3 py-1 text-[12px] text-[#C62828] hover:border-[#C62828]`}>
+                      Supprimer
+                    </button>
                   </td>
                 </tr>
               ))}

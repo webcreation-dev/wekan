@@ -3,6 +3,7 @@ import { db } from '@/lib/server/db'
 import { requireAgent } from '@/lib/server/auth'
 import { ApiError, handler, readJson, str } from '@/lib/server/http'
 import { toRequestDto, withMessages } from '@/lib/server/requests'
+import { deleteRequest } from '@/lib/server/deletion'
 
 const STATUSES = ['awaiting_call', 'scheduled', 'completed', 'cancelled']
 
@@ -69,6 +70,13 @@ export const PATCH = handler(async (req: Request, { params }: { params: { id: st
 
   const request = await db.request.findUniqueOrThrow({ where: { id: params.id }, include: withMessages })
   return NextResponse.json({ request: toRequestDto(request, 'agent') })
+})
+
+/** Supprime définitivement la demande (conversation, vocaux, paiements). */
+export const DELETE = handler(async (_req: Request, { params }: { params: { id: string } }) => {
+  await requireAgent()
+  await deleteRequest(params.id)
+  return NextResponse.json({ ok: true })
 })
 
 type RequestRow = {

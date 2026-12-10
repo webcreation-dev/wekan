@@ -1,7 +1,7 @@
 import 'server-only'
-import { mkdir, readFile, writeFile } from 'fs/promises'
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises'
 import path from 'path'
-import { get, put } from '@vercel/blob'
+import { del, get, put } from '@vercel/blob'
 
 // Stockage des vocaux :
 // - Vercel Blob (store privé) dès que BLOB_STORE_ID (auth OIDC de Vercel) ou
@@ -29,4 +29,15 @@ export async function readVoiceFile(fileName: string): Promise<Buffer | null> {
     return Buffer.from(await new Response(result.stream).arrayBuffer())
   }
   return readFile(path.join(VOICES_DIR, path.basename(fileName))).catch(() => null)
+}
+
+/** Supprime des fichiers vocaux (sans erreur si un fichier est déjà absent). */
+export async function deleteVoiceFiles(fileNames: string[]) {
+  if (!fileNames.length) return
+  try {
+    if (useBlob()) await del(fileNames.map(blobPath))
+    else await Promise.all(fileNames.map(f => unlink(path.join(VOICES_DIR, path.basename(f))).catch(() => {})))
+  } catch (err) {
+    console.error('Suppression des vocaux :', err)
+  }
 }
