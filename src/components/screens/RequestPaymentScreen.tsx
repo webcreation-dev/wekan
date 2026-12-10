@@ -2,7 +2,8 @@
 
 /**
  * ─── RequestPaymentScreen ───────────────────────────────────────────────────
- * Paiement Mobile Money d'une avance (ou du solde) sur une demande planifiée.
+ * Paiement Mobile Money de ce qui est dû sur une demande planifiée, en une fois :
+ * d'abord l'avance, puis le montant restant fixé après l'évaluation sur place.
  * Formulaire → validation sur le téléphone (compte à rebours) → paiement effectué.
  */
 
@@ -39,24 +40,22 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
   const { startPayment, getPayment, loadRequest } = useRequestsStore()
   const user = useAuthStore(state => state.user)
 
-  const price = request?.price ?? 0
-  const paid = request?.paidAmount ?? 0
-  const remaining = Math.max(0, price - paid)
+  const stage = request?.paymentStage
+  const due = request?.amountDue ?? 0
+  const isBalance = stage === 'balance'
 
   const [step, setStep] = useState<Step>('FORM')
   const [operator, setOperator] = useState<PaymentOperator>('MTN')
   const [dropdownOpen, setDropdownOpen] = useState(false)
-  const [amount, setAmount] = useState('')
   const [phone, setPhone] = useState(user?.phone?.replace(/\D/g, '').slice(0, 10) ?? '')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [timer, setTimer] = useState(TIMEOUT_SEC)
   const [payment, setPayment] = useState<RequestPayment | null>(null)
-  // Reste à payer au moment du paiement (la demande est rechargée après succès)
-  const [remainingBefore, setRemainingBefore] = useState(0)
+  // Étape payée (la demande est rechargée après succès)
+  const [paidStage, setPaidStage] = useState<'advance' | 'balance' | undefined>(undefined)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const amountValue = Number(amount) || 0
   const op = OPERATORS.find(o => o.id === operator)!
 
   // Compte à rebours + interrogation du serveur pendant la validation
@@ -91,14 +90,13 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
 
   const handlePay = async () => {
     if (!requestId) return
-    if (amountValue < 100) return setError('Montant minimum : 100 F.')
-    if (amountValue > remaining) return setError(`Le montant ne peut pas dépasser ${fmt(remaining)} F.`)
+    if (!stage || due <= 0) return setError('Rien à payer pour le moment.')
     if (phone.length < 10) return setError('Entrez un numéro de paiement valide (10 chiffres).')
     setSubmitting(true); setError('')
     try {
-      const created = await startPayment(requestId, { amount: amountValue, operator, msisdn: phone })
+      const created = await startPayment(requestId, { operator, msisdn: phone })
       setPayment(created)
-      setRemainingBefore(remaining)
+      setPaidStage(stage)
       setTimer(TIMEOUT_SEC)
       setStep('PROCESSING')
     } catch (err) {
@@ -118,7 +116,6 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
   }
 
   const paidNow = payment?.amount ?? 0
-  const remainingAfter = Math.max(0, remainingBefore - paidNow)
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-primary)]">
@@ -144,7 +141,7 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
             <div className="text-center">
               <img src="/mascotte/mobile-money.png" alt="Paiement par MTN, Moov ou Celtiis" className="mx-auto mb-3 h-[112px] w-full max-w-[190px] object-contain" />
               <p className="text-[15px] font-semibold text-[var(--text-primary)]">Motif : {request.serviceName} · #{request.ref}</p>
-              <p className="text-[14px] font-medium text-[var(--text-secondary)]">Avance sur l’intervention</p>
+              <p className="text-[14px] font-medium text-[var(--text-secondary)]">{isBalance ? 'Montant restant après évaluation' : 'Avance sur l’intervention'}</p>
             </div>
 
             {error && (
@@ -190,31 +187,18 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
               )}
             </div>
 
-            {/* Prix de l'intervention */}
+            {/* Montant dû, réglé en une fois */}
             <div className="flex flex-col items-center justify-center rounded-[24px] bg-[var(--bg-card)] px-6 py-8 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-              <p className="mb-2 text-[13px] text-[var(--text-secondary)]">Prix de l’intervention</p>
+              <p className="mb-2 text-[13px] text-[var(--text-secondary)]">{isBalance ? 'Montant restant à payer' : 'Avance à payer'}</p>
               <div className="flex items-start gap-1">
-                <span className="text-[42px] font-bold leading-none tracking-tight text-[var(--text-primary)]">{fmt(price)}</span>
+                <span className="text-[42px] font-bold leading-none tracking-tight text-[var(--text-primary)]">{fmt(due)}</span>
                 <span className="mt-1 text-[20px] font-medium text-[var(--text-primary)]">F</span>
               </div>
-              {paid > 0 && (
-                <p className="mt-3 text-center text-[12px] text-[var(--text-muted)]">
-                  Déjà payé : {fmt(paid)} F · Il reste {fmt(remaining)} F
-                </p>
-              )}
-            </div>
-
-            {/* Montant de l'avance */}
-            <div className="flex flex-col gap-2">
-              <label className="ml-1 text-[13px] font-semibold text-[var(--text-secondary)]">Montant de l’avance</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={amount ? fmt(Number(amount)) : ''}
-                onChange={e => { setAmount(e.target.value.replace(/\D/g, '').slice(0, 9)); setError('') }}
-                placeholder={`Ex : ${fmt(Math.round(remaining / 2))}`}
-                className="h-[54px] rounded-[14px] border border-gray-200 bg-[var(--bg-card)] px-4 text-[16px] font-semibold text-[var(--text-primary)] outline-none placeholder:font-normal placeholder:text-gray-300 focus:border-[#2d7ff9] focus:ring-1 focus:ring-[#2d7ff9] dark:border-white/10"
-              />
+              <p className="mt-3 text-center text-[12px] leading-relaxed text-[var(--text-muted)]">
+                {isBalance
+                  ? `Avance déjà payée : ${fmt(request.advance ?? 0)} F`
+                  : 'Le montant restant sera fixé après l’évaluation sur place.'}
+              </p>
             </div>
 
             {/* Numéro débité */}
@@ -235,12 +219,12 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
 
             <button
               onClick={handlePay}
-              disabled={!amountValue || !phone || submitting}
+              disabled={!due || !phone || submitting}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-4 text-[16px] font-bold text-white shadow-[0_8px_20px_rgba(45,127,249,0.25)] transition active:scale-[0.98] disabled:opacity-50"
               style={{ backgroundColor: ACCENT }}
             >
               {submitting && <Loader2 size={18} className="animate-spin" />}
-              {amountValue ? `Payer ${fmt(amountValue)} F` : 'Payer'}
+              {due ? `Payer ${fmt(due)} F` : 'Rien à payer'}
             </button>
           </motion.div>
         )}
@@ -279,8 +263,9 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
             <div className="-mt-9 flex w-full flex-col items-center rounded-[32px] bg-[var(--bg-card)] px-5 pb-6 pt-14 shadow-[0_10px_40px_rgba(0,0,0,0.06)]">
               <h2 className="mb-3 text-[24px] font-bold text-[var(--text-primary)]">Paiement effectué</h2>
               <p className="mb-6 px-2 text-center text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                Votre avance pour la demande {request.serviceName.toLowerCase()} #{request.ref} a bien été reçue.
-                {remainingAfter > 0 ? ' Le reste sera à régler selon ce qui a été convenu avec l’agent.' : ' Votre intervention est entièrement réglée.'}
+                {paidStage === 'balance'
+                  ? `Le montant restant pour la demande ${request.serviceName.toLowerCase()} #${request.ref} a bien été reçu. Votre intervention est entièrement réglée.`
+                  : `Votre avance pour la demande ${request.serviceName.toLowerCase()} #${request.ref} a bien été reçue. Le montant restant vous sera communiqué après l’évaluation sur place.`}
               </p>
 
               <div className="mb-6 flex w-full items-center gap-3 rounded-2xl bg-[var(--bg-primary)] p-4">
@@ -288,13 +273,15 @@ export default function RequestPaymentScreen({ requestId, onClose }: RequestPaym
                   <Wallet size={20} className="text-[#2d7ff9]" />
                 </span>
                 <div>
-                  <p className="text-[15px] font-bold text-[var(--text-primary)]">Reste à payer</p>
-                  <p className="text-[13px] font-medium text-[#2d7ff9]">{fmt(remainingAfter)} F</p>
+                  <p className="text-[15px] font-bold text-[var(--text-primary)]">{paidStage === 'balance' ? 'Intervention réglée' : 'Prochaine étape'}</p>
+                  <p className="text-[13px] font-medium text-[#2d7ff9]">
+                    {paidStage === 'balance' ? 'Plus rien à payer' : 'Évaluation sur place par l’artisan'}
+                  </p>
                 </div>
               </div>
 
               <div className="flex w-full items-center justify-between rounded-2xl px-6 py-5" style={{ backgroundColor: ACCENT }}>
-                <span className="text-[16px] font-medium text-white">Total payé</span>
+                <span className="text-[16px] font-medium text-white">{paidStage === 'balance' ? 'Reste payé' : 'Avance payée'}</span>
                 <span className="text-[24px] font-bold text-white">{fmt(paidNow)} F</span>
               </div>
             </div>

@@ -34,6 +34,7 @@ export const GET = handler(async () => {
         id: p.id,
         createdAt: p.createdAt.toISOString(),
         amount: p.amount,
+        kind: p.kind,
         operator: p.operator,
         msisdn: p.msisdn,
         status: p.status,

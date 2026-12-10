@@ -212,7 +212,15 @@ export interface ServiceRequest {
   // Renseignés par l'agent après l'appel
   date?: string
   time?: string
+  /** Total demandé = avance + montant restant */
   price?: number
+  /** Avance fixée à la planification (payée en une fois) */
+  advance?: number
+  /** Montant restant fixé après l'évaluation sur place (absent = pas encore évalué, 0 = rien de plus) */
+  balance?: number
+  /** Ce que le client doit payer maintenant : l'avance, puis le montant restant */
+  paymentStage?: 'advance' | 'balance'
+  amountDue?: number
   providerName?: string
   providerAvatar?: string
   /** Total déjà payé (avances comprises) */
@@ -239,6 +247,7 @@ export interface RequestPayment {
   operator: PaymentOperator
   msisdn: string
   status: PaymentStatus
+  kind?: 'advance' | 'balance'
   /** Motif d'échec (ex. « Votre solde Mobile Money est insuffisant. ») */
   failureReason?: string
 }

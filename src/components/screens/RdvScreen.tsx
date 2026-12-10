@@ -49,11 +49,21 @@ function RequestCard({ request, onViewTracking, onViewInvoice, onComplete, onPay
   const cfg = STATUS_CONFIG[request.status]
   const StatusIcon = cfg.Icon
   const when = request.date ? `${request.date}${request.time ? ` à ${request.time}` : ''}` : undefined
-  const price = request.price != null ? `${request.price.toLocaleString('fr-FR')} FCFA` : undefined
+  const f = (n: number) => n.toLocaleString('fr-FR')
   // Tant que l'agent n'a pas appelé, la carte reste minimale (pas de vocal, lieu, date ni prix)
   const awaitingCall = request.status === 'awaiting_call'
-  const paid = request.paidAmount ?? 0
-  const remaining = request.price != null ? Math.max(0, request.price - paid) : 0
+  // Paiement en deux temps : avance, puis montant restant après l'évaluation sur place
+  const due = request.amountDue ?? 0
+  const stage = request.paymentStage
+  const advancePaid = request.advance != null && stage !== 'advance'
+  const fullyPaid = advancePaid && request.balance != null && due === 0
+  const payValue = request.advance == null ? undefined
+    : stage === 'advance' ? `Avance ${f(due)} FCFA`
+    : stage === 'balance' ? `Reste ${f(due)} FCFA`
+    : fullyPaid ? `${f(request.price ?? 0)} FCFA` : `Avance ${f(request.advance)} FCFA`
+  const payHint = stage === 'balance' ? `Avance payée ${f(request.advance ?? 0)}`
+    : fullyPaid ? 'Entièrement payé'
+    : advancePaid ? 'Payée · reste après évaluation' : undefined
   // Vocaux envoyés par le client (étape 2 + conversation)
   const voices = request.messages.filter(m => m.sender === 'user' && m.voiceNote)
   const firstVoice = voices[0]?.voiceNote
@@ -97,7 +107,7 @@ function RequestCard({ request, onViewTracking, onViewInvoice, onComplete, onPay
           {/* Date et prix : renseignés par l'agent après l'appel */}
           <div className="mt-3 flex gap-2">
             <InfoCell icon={Calendar} label="Rendez-vous" value={when} />
-            <InfoCell icon={Wallet} label="Prix" value={price} hint={paid > 0 && remaining > 0 ? `Payé ${paid.toLocaleString('fr-FR')} · reste ${remaining.toLocaleString('fr-FR')}` : undefined} />
+            <InfoCell icon={Wallet} label="Paiement" value={payValue} hint={payHint} />
           </div>
         </>
       )}
@@ -105,7 +115,7 @@ function RequestCard({ request, onViewTracking, onViewInvoice, onComplete, onPay
       {request.status === 'awaiting_call' && (
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-500/10 px-3 py-2.5 text-[12px] font-medium text-amber-700 dark:text-amber-400">
           <Phone size={14} className="flex-shrink-0" />
-          Un agent va vous appeler pour fixer la date et le prix.
+          Un agent va vous appeler pour fixer la date et l’avance.
         </p>
       )}
 
@@ -135,15 +145,15 @@ function RequestCard({ request, onViewTracking, onViewInvoice, onComplete, onPay
             >
               Suivi <ChevronRight size={13} />
             </button>
-            {request.price != null && (remaining > 0 ? (
+            {stage ? (
               <button onClick={onPay} className="flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-[12px] font-semibold text-white">
-                Payer <ChevronRight size={13} />
+                {stage === 'advance' ? 'Payer l’avance' : 'Payer le reste'} <ChevronRight size={13} />
               </button>
-            ) : (
+            ) : advancePaid && (
               <span className="flex items-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-[12px] font-semibold text-emerald-600">
-                <CheckCircle size={13} /> Payé
+                <CheckCircle size={13} /> {fullyPaid ? 'Payé' : 'Avance payée'}
               </span>
-            ))}
+            )}
           </div>
         </div>
       )}

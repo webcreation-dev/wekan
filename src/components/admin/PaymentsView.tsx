@@ -13,6 +13,7 @@ interface AgentPayment {
   id: string
   createdAt: string
   amount: number
+  kind: 'advance' | 'balance'
   operator: string
   msisdn: string
   status: PayStatus
@@ -28,17 +29,18 @@ const PAY_STATUS: Record<PayStatus, { label: string; cls: string }> = {
   pending: { label: 'En attente', cls: 'bg-[#FFF4E0] text-[#B26A00]' },
 }
 const OPERATORS: Record<string, string> = { MTN: 'MTN MoMo', MOOV: 'Moov Money', CELTIIS: 'Celtiis Cash' }
+const KIND: Record<string, string> = { advance: 'Avance', balance: 'Reste' }
 const PAGE_SIZE = 25
 
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 function exportCsv(rows: AgentPayment[]) {
-  const head = ['Date', 'Client', 'Téléphone client', 'Demande', 'Service', 'Montant (FCFA)', 'Opérateur', 'Numéro débité', 'Statut', 'Motif d’échec', 'Référence']
+  const head = ['Date', 'Client', 'Téléphone client', 'Demande', 'Service', 'Type', 'Montant (FCFA)', 'Opérateur', 'Numéro débité', 'Statut', 'Motif d’échec', 'Référence']
   const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
   const lines = rows.map(p => [
     new Date(p.createdAt).toLocaleString('fr-FR'), p.client.name, p.client.phone, p.request.ref, p.request.serviceName,
-    p.amount, OPERATORS[p.operator] ?? p.operator, p.msisdn, PAY_STATUS[p.status].label, p.failureReason ?? '', p.id,
+    KIND[p.kind] ?? p.kind, p.amount, OPERATORS[p.operator] ?? p.operator, p.msisdn, PAY_STATUS[p.status].label, p.failureReason ?? '', p.id,
   ].map(cell).join(';'))
   // BOM + « ; » : s'ouvre correctement dans Excel en français
   const blob = new Blob(['﻿' + [head.map(cell).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
@@ -182,7 +184,7 @@ export default function PaymentsView({ onOpenRequest }: { onOpenRequest: (reques
                     <button onClick={() => onOpenRequest(p.request.id)} className="font-mono text-[12px] text-[#2d7ff9] hover:underline">{p.request.ref}</button>
                     <div className={C.muted}>{p.request.serviceName}</div>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{fcfa(p.amount)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{fcfa(p.amount)}<div className={`text-[12px] font-normal ${C.muted}`}>{KIND[p.kind] ?? p.kind}</div></td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {OPERATORS[p.operator] ?? p.operator}
                     <div className={`tabular-nums ${C.muted}`}>{formatPhone(p.msisdn)}</div>

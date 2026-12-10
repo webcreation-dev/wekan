@@ -36,12 +36,27 @@ export function toMessageDto(m: MessageWithVoice): RequestMessage {
   }
 }
 
+export type PaymentStage = 'advance' | 'balance'
+
+/**
+ * Paiement en deux temps : d'abord l'avance, puis (après l'évaluation sur place)
+ * le montant restant. Renvoie ce que le client doit payer maintenant, en une fois.
+ */
+export function paymentDue(r: { advance: number | null; balance: number | null }, paid: number): { stage: PaymentStage | null; due: number } {
+  const advance = r.advance ?? 0
+  if (r.advance != null && paid < advance) return { stage: 'advance', due: advance - paid }
+  if (r.balance != null && paid < advance + r.balance) return { stage: 'balance', due: advance + r.balance - paid }
+  return { stage: null, due: 0 }
+}
+
 /** Convertit une demande (et ses messages) au format utilisé par l'interface. */
 export function toRequestDto(r: RequestWithMessages, viewer: 'client' | 'agent' = 'client'): ServiceRequest {
   const messages = r.messages.map(toMessageDto)
   const userMessages = r.messages.filter(m => m.sender === 'user')
   const firstVoice = userMessages.find(m => m.voice)
   const texts = userMessages.map(m => m.text).filter(Boolean)
+  const paidAmount = (r.payments ?? []).reduce((sum, p) => sum + p.amount, 0)
+  const { stage, due } = paymentDue(r, paidAmount)
   return {
     id: r.id,
     ref: `DEM-${r.number}`,
@@ -56,9 +71,13 @@ export function toRequestDto(r: RequestWithMessages, viewer: 'client' | 'agent' 
     date: r.date ?? undefined,
     time: r.time ?? undefined,
     price: r.price ?? undefined,
+    advance: r.advance ?? undefined,
+    balance: r.balance ?? undefined,
+    paymentStage: stage ?? undefined,
+    amountDue: due,
     providerName: r.providerName ?? undefined,
     providerAvatar: r.providerAvatar ?? undefined,
-    paidAmount: (r.payments ?? []).reduce((sum, p) => sum + p.amount, 0),
+    paidAmount,
     messages,
     unread: viewer === 'client' ? r.clientUnread : r.agentUnread,
   }

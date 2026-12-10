@@ -2,7 +2,8 @@
 
 /**
  * Fiche d'une demande (panneau à droite) : appeler le client, fixer la date,
- * l'heure, le prix et l'artisan, suivre le paiement, répondre, changer le statut.
+ * l'heure, l'avance et l'artisan ; après l'évaluation sur place, fixer le montant
+ * restant ; suivre les paiements, répondre, changer le statut.
  */
 
 import { useState } from 'react'
@@ -40,12 +41,12 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 function ScheduleForm({ request, onSaved }: { request: AgentRequest; onSaved: () => Promise<void> }) {
   const [date, setDate] = useState('') // vide = garder la date actuelle
   const [time, setTime] = useState(request.time ?? '')
-  const [price, setPrice] = useState(request.price != null ? String(request.price) : '')
+  const [price, setPrice] = useState(request.advance != null ? String(request.advance) : '')
   const [provider, setProvider] = useState(request.providerName ?? '')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const canSave = Boolean(date || request.date) && /^\d{2}:\d{2}$/.test(time) && Number(price) > 0
+  const canSave = Boolean(date || request.date) && /^\d{2}:\d{2}$/.test(time) && Number(price) >= 100
   const touch = () => setMsg(null)
 
   const save = async (e: React.FormEvent) => {
@@ -57,7 +58,7 @@ function ScheduleForm({ request, onSaved }: { request: AgentRequest; onSaved: ()
         json: {
           ...(date ? { date: dateLabel(date) } : {}),
           time,
-          price: Number(price),
+          advance: Number(price),
           providerName: provider.trim(),
           ...(request.status === 'awaiting_call' ? { status: 'scheduled' } : {}),
         },
@@ -86,10 +87,10 @@ function ScheduleForm({ request, onSaved }: { request: AgentRequest; onSaved: ()
         </label>
       </div>
       <label className="block">
-        <span className={label}>Prix convenu (FCFA)</span>
+        <span className={label}>Avance à payer par le client (FCFA)</span>
         <input type="text" inputMode="numeric" value={price ? Number(price).toLocaleString('fr-FR') : ''}
           onChange={e => { setPrice(e.target.value.replace(/\D/g, '').slice(0, 9)); touch() }}
-          placeholder="Ex : 25 000" className={C.field} />
+          placeholder="Ex : 10 000" className={C.field} />
       </label>
       <label className="block">
         <span className={label}>Artisan qui intervient (facultatif)</span>
@@ -98,6 +99,46 @@ function ScheduleForm({ request, onSaved }: { request: AgentRequest; onSaved: ()
       </label>
       <button type="submit" disabled={!canSave || saving} className={`${C.btnPrimary} w-full py-2.5`}>
         {saving ? 'Enregistrement…' : request.status === 'awaiting_call' ? 'Planifier l’intervention' : 'Enregistrer les modifications'}
+      </button>
+      {msg && <p className={`text-[13px] ${msg.ok ? 'text-[#2E7D32]' : 'text-[#C62828]'}`}>{msg.text}</p>}
+    </form>
+  )
+}
+
+/** Après l'évaluation sur place : montant restant à payer par le client (0 = rien de plus). */
+function BalanceForm({ request, onSaved }: { request: AgentRequest; onSaved: () => Promise<void> }) {
+  const [value, setValue] = useState(request.balance != null ? String(request.balance) : '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (value === '') return
+    if (!window.confirm(Number(value) > 0
+      ? `Demander ${fcfa(Number(value))} au client comme montant restant ?`
+      : 'Confirmer qu’il n’y a rien de plus à payer ?')) return
+    setSaving(true); setMsg(null)
+    try {
+      await api(`/agent/requests/${request.id}`, { method: 'PATCH', json: { balance: Number(value) } })
+      await onSaved()
+      setMsg({ ok: true, text: 'Enregistré. Le client a été prévenu dans la conversation.' })
+    } catch (err) {
+      setMsg({ ok: false, text: errorMessage(err) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-4 space-y-2.5 border-t border-[#EEF2F7] pt-4">
+      <label className="block">
+        <span className={`mb-1 block text-[12px] ${C.muted}`}>Montant restant après l’évaluation sur place (FCFA)</span>
+        <input type="text" inputMode="numeric" value={value ? Number(value).toLocaleString('fr-FR') : value}
+          onChange={e => { setValue(e.target.value.replace(/\D/g, '').slice(0, 9)); setMsg(null) }}
+          placeholder="Ex : 15 000 (0 si rien de plus)" className={C.field} />
+      </label>
+      <button type="submit" disabled={value === '' || saving || Number(value) === request.balance} className={`${C.btnPrimary} w-full py-2.5`}>
+        {saving ? 'Envoi…' : request.balance != null ? 'Modifier le montant restant' : 'Envoyer le montant restant au client'}
       </button>
       {msg && <p className={`text-[13px] ${msg.ok ? 'text-[#2E7D32]' : 'text-[#C62828]'}`}>{msg.text}</p>}
     </form>
@@ -211,16 +252,27 @@ export default function RequestPanel({ request, onClose, onChanged }: {
           </Section>
 
           {open && (
-            <Section title="Date, heure et prix">
+            <Section title="Date, heure et avance">
               <ScheduleForm key={request.id} request={request} onSaved={onChanged} />
             </Section>
           )}
 
-          {request.price != null && (
+          {request.advance != null && (
             <Section title="Paiement">
-              <Row label="Prix convenu">{fcfa(request.price)}</Row>
-              <Row label="Déjà payé"><span className="text-[#2E7D32]">{fcfa(paid)}</span></Row>
-              <Row label="Reste à payer">{fcfa(Math.max(0, request.price - paid))}</Row>
+              <Row label="Avance">
+                {fcfa(request.advance)} · {request.paymentStage === 'advance'
+                  ? <span className="text-[#B26A00]">à payer</span>
+                  : <span className="text-[#2E7D32]">payée</span>}
+              </Row>
+              <Row label="Montant restant">
+                {request.balance == null
+                  ? <span className={C.muted}>après l’évaluation sur place</span>
+                  : <>{fcfa(request.balance)} · {request.paymentStage === 'balance'
+                      ? <span className="text-[#B26A00]">à payer</span>
+                      : <span className="text-[#2E7D32]">{request.balance > 0 ? 'payé' : 'rien à payer'}</span>}</>}
+              </Row>
+              <Row label="Total payé"><span className="text-[#2E7D32]">{fcfa(paid)}</span>{request.price != null && <span className={C.muted}> / {fcfa(request.price)}</span>}</Row>
+              {request.status === 'scheduled' && <BalanceForm key={`${request.id}-${request.balance}`} request={request} onSaved={onChanged} />}
             </Section>
           )}
 
@@ -243,7 +295,7 @@ export default function RequestPanel({ request, onClose, onChanged }: {
             </button>
           )}
           {!open && (
-            <button onClick={() => setStatus(request.price != null && request.date ? 'scheduled' : 'awaiting_call')} disabled={busy} className={`${C.btn} flex-1`}>
+            <button onClick={() => setStatus(request.advance != null && request.date ? 'scheduled' : 'awaiting_call')} disabled={busy} className={`${C.btn} flex-1`}>
               Rouvrir la demande
             </button>
           )}

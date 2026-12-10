@@ -31,7 +31,7 @@ interface RequestsStore {
   markRead: (requestId: string) => Promise<void>
   savePlace: (place: RequestLocation) => Promise<SavedPlace>
   removePlace: (id: string) => Promise<void>
-  startPayment: (requestId: string, input: { amount: number; operator: PaymentOperator; msisdn: string }) => Promise<RequestPayment>
+  startPayment: (requestId: string, input: { operator: PaymentOperator; msisdn: string }) => Promise<RequestPayment>
   getPayment: (paymentId: string) => Promise<RequestPayment>
   reset: () => void
 }

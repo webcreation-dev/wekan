@@ -92,7 +92,7 @@ export default function RequestsView({ onAwaitingChange, focusRequestId, onFocus
     { label: 'À appeler', value: stats.awaiting, sub: 'demandes en attente d’un appel' },
     { label: 'Planifiées', value: stats.scheduled, sub: 'interventions à venir' },
     { label: 'Terminées', value: stats.completed, sub: `${requests.length} demandes au total` },
-    { label: 'Encaissé', value: fcfa(stats.paid), sub: `sur ${fcfa(stats.billed)} de prix fixés` },
+    { label: 'Encaissé', value: fcfa(stats.paid), sub: `sur ${fcfa(stats.billed)} demandés aux clients` },
   ]
 
   return (
@@ -138,8 +138,8 @@ export default function RequestsView({ onAwaitingChange, focusRequestId, onFocus
           <table className="w-full min-w-[900px] border-collapse">
             <thead>
               <tr>
-                {['Date', 'Client', 'Service', 'Lieu', 'Rendez-vous', 'Prix', 'Statut', ''].map((h, i) => (
-                  <th key={i} className={`bg-[#F6F8FB] px-3 py-2.5 text-left text-[12px] font-medium ${C.muted} ${h === 'Prix' ? 'text-right' : ''}`}>{h}</th>
+                {['Date', 'Client', 'Service', 'Lieu', 'Rendez-vous', 'Paiement', 'Statut', ''].map((h, i) => (
+                  <th key={i} className={`bg-[#F6F8FB] px-3 py-2.5 text-left text-[12px] font-medium ${C.muted} ${h === 'Paiement' ? 'text-right' : ''}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -167,8 +167,11 @@ export default function RequestsView({ onAwaitingChange, focusRequestId, onFocus
                     {r.date ? <>{r.date}<div className={C.muted}>{r.time}</div></> : <span className={C.muted}>À fixer</span>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                    {r.price != null ? fcfa(r.price) : <span className={C.muted}>À fixer</span>}
-                    {!!r.paidAmount && <div className="text-[12px] text-[#2E7D32]">payé {fcfa(r.paidAmount)}</div>}
+                    {r.advance == null ? <span className={C.muted}>Avance à fixer</span>
+                      : r.paymentStage === 'advance' ? <>Avance {fcfa(r.amountDue ?? 0)}<div className="text-[12px] text-[#B26A00]">à payer</div></>
+                      : r.paymentStage === 'balance' ? <>Reste {fcfa(r.amountDue ?? 0)}<div className="text-[12px] text-[#B26A00]">à payer</div></>
+                      : r.balance == null ? <>Avance {fcfa(r.advance)}<div className="text-[12px] text-[#2E7D32]">payée · reste à évaluer</div></>
+                      : <>{fcfa(r.price ?? 0)}<div className="text-[12px] text-[#2E7D32]">entièrement payé</div></>}
                   </td>
                   <td className="px-3 py-2.5"><StatusPill status={r.status} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">

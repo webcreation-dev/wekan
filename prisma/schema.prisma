@@ -70,7 +70,11 @@ model Request {
   // Renseignés par l'agent après l'appel
   date           String?
   time           String?
-  price          Int?
+  // Paiement en deux temps, chaque montant réglé en une fois par le client :
+  // 1) l'avance fixée à la planification, 2) le montant restant fixé après l'évaluation sur place.
+  advance        Int?
+  balance        Int? // null = pas encore évalué ; 0 = rien de plus à payer
+  price          Int? // total demandé = avance + montant restant (calculé par le serveur)
   providerName   String?
   providerAvatar String?
   clientUnread   Int       @default(0)
@@ -90,6 +94,7 @@ model Payment {
   request     Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
   userId      String
   amount      Int
+  kind        String   @default("advance") // advance | balance
   operator    String   // MTN | MOOV | CELTIIS
   msisdn      String   // numéro débité
   status      String   @default("pending") // pending | succeeded | failed

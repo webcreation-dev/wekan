@@ -2,6 +2,7 @@ import 'server-only'
 import type { Payment } from '@prisma/client'
 import { db } from './db'
 import { check } from './payment-provider'
+import { paymentDue } from './requests'
 import type { RequestPayment } from '@/types'
 
 export function toPaymentDto(p: Payment): RequestPayment {
@@ -11,6 +12,7 @@ export function toPaymentDto(p: Payment): RequestPayment {
     operator: p.operator as RequestPayment['operator'],
     msisdn: p.msisdn,
     status: p.status as RequestPayment['status'],
+    kind: p.kind as RequestPayment['kind'],
     failureReason: p.failureReason ?? undefined,
   }
 }
@@ -38,13 +40,15 @@ async function confirmInConversation(requestId: string, amount: number) {
     where: { id: requestId },
     include: { payments: { where: { status: 'succeeded' }, select: { amount: true } } },
   })
-  if (!request?.price) return
+  if (!request) return
   const paid = request.payments.reduce((sum, p) => sum + p.amount, 0)
-  const remaining = Math.max(0, request.price - paid)
+  const { due } = paymentDue(request, paid)
   const fmt = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`
-  const text = remaining > 0
-    ? `Paiement reçu : ${fmt(amount)}. Merci ! Reste à payer : ${fmt(remaining)}.`
-    : `Paiement reçu : ${fmt(amount)}. Votre intervention est entièrement réglée. Merci !`
+  const text = due > 0
+    ? `Paiement reçu : ${fmt(amount)}. Merci ! Reste à payer : ${fmt(due)}.`
+    : request.balance == null
+      ? `Avance reçue : ${fmt(amount)}. Merci ! Le montant restant vous sera communiqué après l’évaluation sur place.`
+      : `Paiement reçu : ${fmt(amount)}. Votre intervention est entièrement réglée. Merci !`
   await db.$transaction([
     db.message.create({ data: { requestId, sender: 'agent', text } }),
     db.request.update({ where: { id: requestId }, data: { clientUnread: { increment: 1 }, agentUnread: { increment: 1 } } }),

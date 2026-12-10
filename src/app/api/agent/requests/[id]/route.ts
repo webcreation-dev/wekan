@@ -7,9 +7,11 @@ import { toRequestDto, withMessages } from '@/lib/server/requests'
 const STATUSES = ['awaiting_call', 'scheduled', 'completed', 'cancelled']
 
 /**
- * Après l'appel : l'agent fixe la date, l'heure, le prix et le prestataire.
- * Corps (tous facultatifs) : { status, date, time, price, providerName, providerAvatar }
- * Si date et prix sont fournis sans statut, la demande passe à « scheduled ».
+ * Après l'appel : l'agent fixe la date, l'heure, l'avance et le prestataire ;
+ * après l'évaluation sur place, il fixe le montant restant.
+ * Corps (tous facultatifs) : { status, date, time, advance, balance, providerName, providerAvatar }
+ * (« price » est accepté comme ancien nom de « advance »).
+ * Si date et avance sont fournies sans statut, la demande passe à « scheduled ».
  */
 export const PATCH = handler(async (req: Request, { params }: { params: { id: string } }) => {
   await requireAgent()
@@ -26,17 +28,33 @@ export const PATCH = handler(async (req: Request, { params }: { params: { id: st
     if (time && !/^\d{2}:\d{2}$/.test(time)) throw new ApiError(400, 'Heure invalide (HH:MM).')
     data.time = time || null
   }
-  if (body.price !== undefined) {
-    const price = body.price === null ? null : Math.round(Number(body.price))
-    if (price !== null && (!Number.isFinite(price) || price < 0)) throw new ApiError(400, 'Prix invalide.')
-    data.price = price
+  const amount = (v: unknown, label: string, min: number) => {
+    if (v === null || v === '') return null
+    const n = Math.round(Number(v))
+    if (!Number.isFinite(n) || n < min) throw new ApiError(400, `${label} invalide${min > 0 ? ` (minimum ${min} FCFA)` : ''}.`)
+    return n
   }
+  const advanceIn = body.advance !== undefined ? body.advance : body.price
+  if (advanceIn !== undefined) data.advance = amount(advanceIn, 'Montant de l’avance', 100)
+  if (body.balance !== undefined) data.balance = amount(body.balance, 'Montant restant', 0)
   if (body.providerName !== undefined) data.providerName = str(body.providerName, 80) || null
   if (body.providerAvatar !== undefined) data.providerAvatar = str(body.providerAvatar, 300) || null
-  if (!data.status && data.date && data.price != null) data.status = 'scheduled'
-
   const before = await db.request.findUnique({ where: { id: params.id } })
   if (!before) throw new ApiError(404, 'Demande introuvable.')
+  if (!data.status && before.status === 'awaiting_call' && (data.date ?? before.date) && (data.advance ?? before.advance) != null) data.status = 'scheduled'
+
+  // Total demandé = avance + montant restant ; il ne peut pas descendre sous ce qui est déjà payé
+  if ('advance' in data || 'balance' in data) {
+    const advance = ('advance' in data ? data.advance : before.advance) as number | null
+    const balance = ('balance' in data ? data.balance : before.balance) as number | null
+    if (balance != null && advance == null) throw new ApiError(400, 'Fixez d’abord l’avance.')
+    const total = advance == null ? null : advance + (balance ?? 0)
+    const paid = (await db.payment.aggregate({ where: { requestId: before.id, status: 'succeeded' }, _sum: { amount: true } }))._sum.amount ?? 0
+    if (paid > 0 && (total ?? 0) < paid) {
+      throw new ApiError(400, `Le client a déjà payé ${paid.toLocaleString('fr-FR')} FCFA : le total ne peut pas être inférieur.`)
+    }
+    data.price = total
+  }
   await db.request.update({ where: { id: params.id }, data })
 
   // Le client est prévenu dans la conversation de sa demande
@@ -53,16 +71,32 @@ export const PATCH = handler(async (req: Request, { params }: { params: { id: st
   return NextResponse.json({ request: toRequestDto(request, 'agent') })
 })
 
-type RequestRow = { status: string; date: string | null; time: string | null; price: number | null; providerName: string | null }
+type RequestRow = {
+  status: string; date: string | null; time: string | null
+  advance: number | null; balance: number | null; providerName: string | null
+}
 
-/** Message automatique envoyé au client quand la planification ou le statut change. */
+const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`
+
+/** Message automatique envoyé au client quand la planification, les montants ou le statut changent. */
 function clientNotice(before: RequestRow, after: RequestRow): string | null {
   if (after.status !== before.status && after.status === 'completed') return 'Votre intervention est terminée. Merci d’avoir fait confiance à Wekan !'
   if (after.status !== before.status && after.status === 'cancelled') return 'Votre demande a été annulée. Contactez-nous ici si besoin.'
-  const planChanged = after.date !== before.date || after.time !== before.time || after.price !== before.price || after.providerName !== before.providerName
-  if (after.status !== 'scheduled' || (!planChanged && before.status === 'scheduled')) return null
-  const lines = [`${before.status === 'scheduled' ? 'Mise à jour de votre intervention' : 'Votre intervention est planifiée'} : ${after.date ?? 'date à confirmer'}${after.time ? ` à ${after.time}` : ''}.`]
-  if (after.price != null) lines.push(`Prix convenu : ${after.price.toLocaleString('fr-FR')} FCFA. Vous pouvez payer une avance depuis « Mes demandes ».`)
-  if (after.providerName) lines.push(`Artisan : ${after.providerName}.`)
-  return lines.join('\n')
+  if (after.status !== 'scheduled') return null
+
+  const lines: string[] = []
+  const planChanged = after.date !== before.date || after.time !== before.time || after.advance !== before.advance || after.providerName !== before.providerName
+  if (planChanged || before.status !== 'scheduled') {
+    lines.push(`${before.status === 'scheduled' ? 'Mise à jour de votre intervention' : 'Votre intervention est planifiée'} : ${after.date ?? 'date à confirmer'}${after.time ? ` à ${after.time}` : ''}.`)
+    if (after.advance != null && (after.advance !== before.advance || before.status !== 'scheduled')) {
+      lines.push(`Avance à payer : ${fcfa(after.advance)}. Vous pouvez la régler depuis « Mes demandes ». Le montant restant sera fixé après l’évaluation sur place.`)
+    }
+    if (after.providerName) lines.push(`Artisan : ${after.providerName}.`)
+  }
+  if (after.balance !== before.balance && after.balance != null) {
+    lines.push(after.balance > 0
+      ? `Après l’évaluation sur place, le montant restant à payer est de ${fcfa(after.balance)}. Vous pouvez le régler depuis « Mes demandes ».`
+      : 'Après l’évaluation sur place, aucun montant supplémentaire n’est à payer.')
+  }
+  return lines.length ? lines.join('\n') : null
 }
