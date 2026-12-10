@@ -9,6 +9,7 @@ interface RegisterInput {
   firstName: string
   lastName: string
   phone: string
+  email: string
   password: string
 }
 
@@ -18,7 +19,9 @@ interface AuthStore {
   /** true une fois la session vérifiée auprès du serveur */
   hydrated: boolean
   hydrate: () => Promise<void>
-  signIn: (phone: string, password: string) => Promise<void>
+  /** Renvoie mustSetPassword si un agent a réinitialisé le mot de passe */
+  signIn: (phone: string, password: string) => Promise<{ mustSetPassword?: boolean }>
+  setNewPassword: (phone: string, password: string) => Promise<void>
   signUp: (input: RegisterInput) => Promise<void>
   signOut: () => Promise<void>
   updateUser: (patch: Partial<User>) => void
@@ -39,7 +42,14 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   signIn: async (phone, password) => {
-    const { user } = await api<{ user: User }>('/auth/login', { method: 'POST', json: { phone, password } })
+    const res = await api<{ user?: User; mustSetPassword?: boolean }>('/auth/login', { method: 'POST', json: { phone, password } })
+    if (res.mustSetPassword || !res.user) return { mustSetPassword: true }
+    set({ user: res.user, isAuthenticated: true })
+    return {}
+  },
+
+  setNewPassword: async (phone, password) => {
+    const { user } = await api<{ user: User }>('/auth/set-password', { method: 'POST', json: { phone, password } })
     set({ user, isAuthenticated: true })
   },
 

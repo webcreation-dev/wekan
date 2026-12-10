@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronLeft, Eye, EyeOff, Lock, User } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import PhoneInput from '@/components/ui/PhoneInput'
 import { errorMessage } from '@/lib/api-client'
@@ -13,7 +13,7 @@ interface RegisterScreenProps {
 
 export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProps) {
   const [form, setForm] = useState({
-    firstName: '', lastName: '', phoneRaw: '', password: '', confirm: ''
+    firstName: '', lastName: '', phoneRaw: '', email: '', password: '', confirm: ''
   })
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -23,11 +23,14 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
   const set = (key: keyof typeof form) => (v: string) => setForm(f => ({ ...f, [key]: v }))
 
   const handleSubmit = async () => {
-    if (!form.firstName || !form.lastName || !form.phoneRaw || !form.password) {
+    if (!form.firstName || !form.lastName || !form.phoneRaw || !form.email || !form.password) {
       setError('Veuillez remplir tous les champs.'); return
     }
     if (form.phoneRaw.length < 8) {
       setError('Le numéro de téléphone doit comporter 10 chiffres.'); return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
+      setError('Adresse e-mail invalide.'); return
     }
     if (form.password !== form.confirm) {
       setError('Les mots de passe ne correspondent pas.'); return
@@ -41,6 +44,7 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         phone: '01' + form.phoneRaw,
+        email: form.email.trim().toLowerCase(),
         password: form.password,
       })
       onSuccess()
@@ -103,6 +107,22 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
           />
           <p className="text-[11px] text-[var(--text-muted)] mt-1 ml-1">
             Format : 01 XX XX XX XX · 10 chiffres requis
+          </p>
+        </div>
+
+        {/* E-mail */}
+        <div className="mb-4">
+          <label className="block text-[12px] font-semibold text-[var(--text-primary)] mb-1.5">E-mail</label>
+          <div className="flex items-center gap-2 bg-[var(--bg-card)] border border-[var(--border)] rounded-xl px-3 h-[50px] focus-within:border-[#2d7ff9] transition-colors">
+            <Mail size={14} className="text-[var(--text-muted)]" />
+            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none"
+              value={form.email}
+              onChange={e => set('email')(e.target.value)}
+              placeholder="vous@exemple.com"
+              className="flex-1 bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none" />
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)] mt-1 ml-1">
+            Servira à réinitialiser votre mot de passe en cas d&apos;oubli
           </p>
         </div>
 

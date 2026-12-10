@@ -1,25 +1,25 @@
 'use client'
 
+// Espace agent Wekan : menu latéral + vues épurées (même esprit que le suivi Pause d'Elles).
+
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
-import { AdminView } from '@/types/admin'
 import { api } from '@/lib/api-client'
 import AdminLogin, { AgentUser } from '@/components/admin/AdminLogin'
-import AdminSidebar from '@/components/admin/layout/AdminSidebar'
-import AdminTopbar from '@/components/admin/layout/AdminTopbar'
-import DashboardView from '@/components/admin/views/DashboardView'
-import RequestsView from '@/components/admin/views/RequestsView'
-import ProvidersView from '@/components/admin/views/ProvidersView'
-import ClientsView from '@/components/admin/views/ClientsView'
-import FinanceView from '@/components/admin/views/FinanceView'
-import { ServicesView, SettingsView } from '@/components/admin/views/OtherViews'
+import RequestsView from '@/components/admin/RequestsView'
+import UsersView from '@/components/admin/UsersView'
+import { C } from '@/components/admin/ui'
 
-// Espace agent : connexion par session (compte agent), demandes branchées sur /api/agent.
-// Les autres vues (tableau de bord, prestataires, clients, finance…) affichent encore des données de démonstration.
+type View = 'requests' | 'users'
+
+const NAV: { id: View; label: string }[] = [
+  { id: 'requests', label: 'Demandes' },
+  { id: 'users', label: 'Utilisateurs' },
+]
+
 export default function AdminPage() {
   const [agent, setAgent] = useState<AgentUser | null>(null)
   const [checking, setChecking] = useState(true)
-  const [view, setView] = useState<AdminView>('requests')
+  const [view, setView] = useState<View>('requests')
   const [awaiting, setAwaiting] = useState(0)
 
   // Session déjà ouverte ?
@@ -30,35 +30,55 @@ export default function AdminPage() {
       .finally(() => setChecking(false))
   }, [])
 
+  const onAwaitingChange = useCallback((n: number) => setAwaiting(n), [])
+
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {})
     setAgent(null)
   }
 
-  const onCountChange = useCallback((n: number) => setAwaiting(n), [])
-
-  if (checking) {
-    return <div className="flex h-screen items-center justify-center bg-[var(--bg-primary)]"><Loader2 className="animate-spin text-[var(--text-muted)]" /></div>
-  }
+  if (checking) return <div className={`min-h-screen ${C.page}`} />
   if (!agent) return <AdminLogin onLogin={setAgent} />
 
+  const agentName = `${agent.firstName} ${agent.lastName}`.trim() || 'Agent'
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-primary)]">
-      <AdminSidebar active={view} onNavigate={setView} onLogout={logout} role="admin" requestsBadge={awaiting} />
+    <div className={`flex h-screen text-[14px] ${C.page}`}>
+      <aside className="flex w-[220px] flex-shrink-0 flex-col border-r border-[#E3E8EF] bg-white">
+        <div className="px-5 pb-6 pt-5">
+          <img src="/logo-wordmark.png" alt="Wekan" className="h-auto w-[84px]" />
+          <p className={`mt-1.5 text-[12px] ${C.muted}`}>Espace agent</p>
+        </div>
 
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <AdminTopbar view={view} role="admin" agentName={`${agent.firstName} ${agent.lastName}`.trim() || 'Agent'} />
+        <nav className="flex-1 space-y-0.5 px-3">
+          {NAV.map(item => {
+            const active = view === item.id
+            return (
+              <button key={item.id} onClick={() => setView(item.id)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[14px] transition-colors ${
+                  active ? 'bg-[#2d7ff9]/10 font-medium text-[#2d7ff9]' : 'text-[#0d1b2a] hover:bg-[#F6F8FB]'
+                }`}>
+                {item.label}
+                {item.id === 'requests' && awaiting > 0 && (
+                  <span className="rounded-full bg-[#FFF4E0] px-2 text-[12px] font-medium text-[#B26A00]" title="Demandes à appeler">{awaiting}</span>
+                )}
+              </button>
+            )
+          })}
+        </nav>
 
-        <main className="flex-1 overflow-hidden">
-          {view === 'dashboard'  && <div className="h-full overflow-y-auto"><DashboardView onNavigate={setView} /></div>}
-          {view === 'requests'   && <RequestsView onCountChange={onCountChange} />}
-          {view === 'providers'  && <ProvidersView />}
-          {view === 'clients'    && <ClientsView />}
-          {view === 'finance'    && <div className="h-full overflow-y-auto"><FinanceView /></div>}
-          {view === 'services'   && <div className="h-full overflow-y-auto"><ServicesView /></div>}
-          {view === 'settings'   && <div className="h-full overflow-y-auto"><SettingsView /></div>}
-        </main>
-      </div>
+        <div className="border-t border-[#E3E8EF] px-5 py-4">
+          <p className="truncate text-[13px] font-medium">{agentName}</p>
+          <p className={`text-[12px] ${C.muted}`}>+229 {agent.phone.replace(/(\d{2})(?=\d)/g, '$1 ')}</p>
+          <button onClick={logout} className={`${C.btn} mt-3 w-full py-1.5 text-[13px]`}>Déconnexion</button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        {/* La vue Demandes reste montée pour garder le compteur « à appeler » à jour */}
+        <div className={view === 'requests' ? '' : 'hidden'}><RequestsView onAwaitingChange={onAwaitingChange} /></div>
+        {view === 'users' && <UsersView />}
+      </main>
     </div>
   )
 }

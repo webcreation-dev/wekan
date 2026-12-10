@@ -18,10 +18,15 @@ model User {
   firstName    String
   lastName     String       @default("")
   phone        String       @unique
+  email        String?      @unique // obligatoire à l'inscription (null pour les anciens comptes et l'agent)
   passwordHash String
   role         String       @default("client") // "client" | "agent"
+  /// Mot de passe réinitialisé par un agent : à la prochaine connexion (48 h max),
+  /// le client choisit un nouveau mot de passe sans saisir l'ancien.
+  passwordResetByAgentAt DateTime?
   createdAt    DateTime     @default(now())
   sessions     Session[]
+  resets       PasswordReset[]
   requests     Request[]
   places       SavedPlace[]
   voices       Voice[]
@@ -34,6 +39,19 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+/// Lien de réinitialisation du mot de passe envoyé par e-mail (seul le hash du jeton est en base)
+model PasswordReset {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 /// Une demande = un ticket = une conversation

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { randomUUID } from 'crypto'
 import { db } from '@/lib/server/db'
 import { requireUser } from '@/lib/server/auth'
 import { ApiError, handler, readJson } from '@/lib/server/http'
@@ -30,9 +31,18 @@ export const POST = handler(async (req: Request, { params }: { params: { id: str
   if (!Number.isFinite(amount) || amount < Math.min(MIN_AMOUNT, remaining)) throw new ApiError(400, `Montant minimum : ${MIN_AMOUNT} FCFA.`)
   if (amount > remaining) throw new ApiError(400, `Le montant dépasse le reste à payer (${remaining.toLocaleString('fr-FR')} FCFA).`)
 
-  const providerRef = await initiate({ amount, operator, msisdn })
+  const id = randomUUID()
+  const origin = process.env.APP_URL || new URL(req.url).origin
+  const providerRef = await initiate({
+    amount, operator, msisdn,
+    reference: id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    reason: `Wekan DEM-${request.number} · ${request.serviceName}`,
+    callbackUrl: `${origin}/api/payments/webhook`,
+  })
   const payment = await db.payment.create({
-    data: { requestId: request.id, userId: user.id, amount, operator, msisdn, providerRef },
+    data: { id, requestId: request.id, userId: user.id, amount, operator, msisdn, providerRef },
   })
   return NextResponse.json({ payment: toPaymentDto(payment) }, { status: 201 })
 })

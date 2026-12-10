@@ -70,5 +70,5 @@ export async function requireAgent() {
 
 /** Forme renvoyée au client (jamais le hash du mot de passe). */
 export function publicUser(user: User) {
-  return { id: user.id, firstName: user.firstName, lastName: user.lastName, phone: user.phone, role: user.role }
+  return { id: user.id, firstName: user.firstName, lastName: user.lastName, phone: user.phone, email: user.email, role: user.role }
 }
